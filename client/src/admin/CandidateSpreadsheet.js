@@ -143,8 +143,17 @@ function CandidateSpreadsheet() {
   useEffect(() => {
     async function fetchCandidates() {
       const response = await axios.get("/api/user/get-candidates");
-      setDisplayedCandidates(response.data);
-      setCandidates(response.data);
+      const sorted = [...response.data].sort(
+        (a, b) =>
+          (a.name?.first ?? "").localeCompare(b.name?.first ?? "", undefined, {
+            sensitivity: "base",
+          }) ||
+          (a.name?.last ?? "").localeCompare(b.name?.last ?? "", undefined, {
+            sensitivity: "base",
+          })
+      );
+      setDisplayedCandidates(sorted);
+      setCandidates(sorted);
       setIsLoaded(true);
     }
     fetchCandidates();
