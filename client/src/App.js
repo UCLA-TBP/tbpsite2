@@ -25,6 +25,9 @@ import ManageUsers from './admin/ManageUsers';
 import TutoringPhrase from './admin/TutoringPhrase';
 import SignupForm from './signup/SignupForm';
 import CandidateSpreadsheet from './admin/CandidateSpreadsheet';
+import ReviewSessions from './review-sessions/ReviewSessions';
+import ReviewSessionDetail from './review-sessions/ReviewSessionDetail';
+import ManageReviewSessions from './review-sessions/ManageReviewSessions';
 
 import RouteProtection from './permissions/RouteProtection';
 import { positions } from './permissions/PermissionsUtils';
@@ -218,6 +221,10 @@ function App() {
               {/* <Route path='feedback' element={<TutoringFeedback />} /> */}
               {/* <Route path='log_hours' eleemnt={<LogHours />} /> */}
             </Route>
+            <Route path='review-sessions'>
+              <Route path='' element={<ReviewSessions />} />
+              <Route path=':id' element={<ReviewSessionDetail />} />
+            </Route>
             <Route path='team' element={<Team />} />
             <Route path='officers' element={<Navigate to='/team' replace />} />
             <Route path='faculty' element={<Navigate to='/team' replace />} />
@@ -302,6 +309,17 @@ function App() {
                 }
               >
                 <Route path='' element={<CandidateSpreadsheet />} />
+              </Route>
+              <Route
+                path='review_sessions'
+                element={
+                  <RouteProtection
+                    authenticatedUser={authenticatedUser}
+                    allowedPositions={[positions.officer, positions.admin]}
+                  />
+                }
+              >
+                <Route path='' element={<ManageReviewSessions />} />
               </Route>
             </Route>
 
