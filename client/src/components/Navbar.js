@@ -80,6 +80,7 @@ const DefaultHeaders = [
   ),
   new DropDownHeader("events", "Events", "/events"),
   new DropDownHeader("tutoring", "Tutoring", "/tutoring"),
+  new DropDownHeader("review-sessions", "Review Sessions", "/review-sessions"),
   new DropDownHeader("team", "Our Team", "/team"),
 ]
 
@@ -109,6 +110,7 @@ const OfficerDropDownEntries = [
     "Candidate Spreadsheet",
     "officer/candidate_spreadsheet"
   ),
+  new DropDownItemData("Manage Review Sessions", "officer/review_sessions"),
   // new DropDownItemData('Admin Panel', '#!'),
   // new DropDownItemData('Candidates', '#!'),
   // new DropDownItemData('Active members', '#!'),
@@ -192,12 +194,13 @@ function Navbar({ authenticatedUser, setAuthenticatedUser }) {
   }, [authenticatedUser]);
 
   useEffect(() => {
+    // Close the dropdown on any click outside it (and outside the navbar,
+    // whose buttons toggle it themselves). The click still reaches the page.
     const handleClickAway = (e) => {
-      if (!e.target.closest(".MuiContainer-root")) {
-        if (Boolean(anchorEl)) {
-          handleDropDownClose(false);
-        }
-      }
+      if (!Boolean(anchorEl)) return;
+      const inNavbar = navbarRef.current?.contains(e.target);
+      const inDropDown = e.target.closest(".MuiMenu-paper");
+      if (!inNavbar && !inDropDown) handleDropDownClose();
     };
     window.addEventListener("mousedown", handleClickAway);
     return () => {
@@ -365,7 +368,11 @@ function Navbar({ authenticatedUser, setAuthenticatedUser }) {
       </Grid>
       <Menu
         ref={dropDownRef}
-        sx={{ mt: "54px" }}
+        sx={{
+          mt: "54px",
+          pointerEvents: "none",
+          "& .MuiMenu-paper": { pointerEvents: "auto" },
+        }}
         anchorEl={anchorEl}
         anchorOrigin={{
           vertical: "top",
@@ -378,6 +385,12 @@ function Navbar({ authenticatedUser, setAuthenticatedUser }) {
         open={Boolean(anchorEl)}
         onClose={handleDropDownClose}
         disableEnforceFocus
+        // Don't cover the page with an invisible click-blocking layer or lock
+        // scrolling; clicks outside are handled by handleClickAway above.
+        hideBackdrop
+        disableScrollLock
+        disableAutoFocus
+        disableRestoreFocus
       >
         <Container
           disableGutters
