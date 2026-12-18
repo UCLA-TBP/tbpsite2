@@ -40,6 +40,9 @@ app.use('/pdf', PDFRouter);
 const phraseRouter = require('./routers/PhraseRouter.js');
 app.use('/phrase', phraseRouter);
 
+const reviewSessionRouter = require('./routers/ReviewSessionRouter.js');
+app.use('/review-session', reviewSessionRouter);
+
 const PORT = process.env.PORT || 8000;
 
 app.listen(PORT, function () {
