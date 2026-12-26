@@ -14,7 +14,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import axios from 'axios';
 import StatusChip from './StatusChip';
 import ClickAwaySelect from './ClickAwaySelect';
-import { darkFieldSx, formatSessionDate } from './reviewSessionUtils';
+import { darkFieldSx, formatSessionDate, getSessionStatus, useNow } from './reviewSessionUtils';
 
 function ReviewSessions() {
   const [sessions, setSessions] = useState([]);
@@ -25,6 +25,7 @@ function ReviewSessions() {
   const [course, setCourse] = useState('all');
   const [sortOrder, setSortOrder] = useState('newest');
   const [hidePast, setHidePast] = useState(false);
+  const now = useNow();
 
   useEffect(() => {
     axios
@@ -46,7 +47,7 @@ function ReviewSessions() {
     const query = search.trim().toLowerCase();
     return sessions
       .filter((s) => course === 'all' || s.course === course)
-      .filter((s) => !hidePast || s.status !== 'past')
+      .filter((s) => !hidePast || getSessionStatus(s, now) !== 'past')
       .filter(
         (s) =>
           !query ||
@@ -57,7 +58,7 @@ function ReviewSessions() {
         const diff = new Date(a.startTime) - new Date(b.startTime);
         return sortOrder === 'newest' ? -diff : diff;
       });
-  }, [sessions, search, course, sortOrder, hidePast]);
+  }, [sessions, search, course, sortOrder, hidePast, now]);
 
   return (
     <Container sx={{ pb: '100px' }}>
@@ -131,7 +132,7 @@ function ReviewSessions() {
         <Grid container spacing={3}>
           {visibleSessions.map((session) => (
             <Grid item xs={12} sm={6} md={4} key={session._id}>
-              <SessionCard session={session} />
+              <SessionCard session={session} status={getSessionStatus(session, now)} />
             </Grid>
           ))}
         </Grid>
@@ -140,8 +141,8 @@ function ReviewSessions() {
   );
 }
 
-function SessionCard({ session }) {
-  const isLive = session.status === 'live';
+function SessionCard({ session, status }) {
+  const isLive = status === 'live';
   return (
     <Box
       component={RouterLink}
@@ -157,7 +158,7 @@ function SessionCard({ session }) {
         textDecoration: 'none',
         border: '2px solid',
         borderColor: isLive ? '#d32f2f' : 'transparent',
-        opacity: session.status === 'past' ? 0.85 : 1,
+        opacity: status === 'past' ? 0.85 : 1,
         transition: 'transform 0.15s, border-color 0.15s',
         '&:hover': {
           transform: 'translateY(-4px)',
@@ -169,7 +170,7 @@ function SessionCard({ session }) {
         <Typography variant='h3' color='primary' sx={{ fontWeight: 'bold' }}>
           {session.course}
         </Typography>
-        <StatusChip status={session.status} />
+        <StatusChip status={status} />
       </Box>
       <Typography variant='h4' color='secondary' mt={1}>
         {session.title}

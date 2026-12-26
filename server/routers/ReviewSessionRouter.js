@@ -19,7 +19,6 @@ const upload = multer({
   limits: { fileSize: 100 * 1024 * 1024 },
 });
 
-const STATUSES = ['upcoming', 'live', 'past'];
 const MATERIAL_KEYS = ['slides', 'solutions', 'recording'];
 const HOST_FIELDS = 'name.first name.last headshot.url';
 
@@ -45,7 +44,6 @@ function parseSessionBody(body) {
   ['startTime', 'endTime'].forEach((key) => {
     if (body[key]) data[key] = new Date(body[key]);
   });
-  if (STATUSES.includes(body.status)) data.status = body.status;
   if ('host' in body) data.host = body.host || null;
 
   ['attendanceFormUrl', 'feedbackFormUrl', 'zoomUrl'].forEach((key) => {
@@ -187,20 +185,6 @@ reviewSessionRouter.put('/update/:id', requireOfficer, async (req, res) => {
     console.log(err);
     res.status(400).send('Could not update review session');
   }
-});
-
-reviewSessionRouter.put('/set-status/:id', requireOfficer, (req, res) => {
-  if (!STATUSES.includes(req.body.status)) return res.status(400).send('Invalid status');
-  ReviewSession.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true })
-    .populate('host', HOST_FIELDS)
-    .then((session) => {
-      if (!session) return res.status(404).send('Review session not found');
-      res.send(session);
-    })
-    .catch((err) => {
-      console.log(err);
-      res.status(500).send('Could not update status');
-    });
 });
 
 reviewSessionRouter.delete('/delete/:id', requireOfficer, async (req, res) => {

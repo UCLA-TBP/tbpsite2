@@ -10,8 +10,6 @@ import {
   IconButton,
   Snackbar,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -21,20 +19,20 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import axios from 'axios';
 import TBPBackground from '../components/TBPBackground';
 import StatusChip from './StatusChip';
-import ClickAwaySelect from './ClickAwaySelect';
 import {
   DEFAULT_HEADSHOT,
   MATERIALS,
-  STATUS_OPTIONS,
   darkFieldSx,
   formatSessionDate,
+  getSessionStatus,
   hostName,
   isYouTubeUrl,
+  pacificToDate,
+  toPacificInputs,
+  useNow,
 } from './reviewSessionUtils';
 
 const pad = (n) => String(n).padStart(2, '0');
-const toDateInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const toTimeInput = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isHttpUrl = (val) => /^https?:\/\//i.test(val.trim());
 
 // Builds a time option. `search` holds the ways someone might type it
@@ -69,7 +67,6 @@ const emptyForm = () => ({
   date: '',
   startTime: '',
   endTime: '',
-  status: 'upcoming',
   host: '',
   attendanceFormUrl: '',
   feedbackFormUrl: '',
@@ -78,8 +75,8 @@ const emptyForm = () => ({
 });
 
 function sessionToForm(session) {
-  const start = new Date(session.startTime);
-  const end = new Date(session.endTime);
+  const start = toPacificInputs(session.startTime);
+  const end = toPacificInputs(session.endTime);
   const materials = emptyMaterials();
   MATERIALS.forEach(({ key }) => {
     materials[key].current = session.materials?.[key] || null;
@@ -87,10 +84,9 @@ function sessionToForm(session) {
   return {
     course: session.course,
     title: session.title,
-    date: toDateInput(start),
-    startTime: toTimeInput(start),
-    endTime: toTimeInput(end),
-    status: session.status,
+    date: start.date,
+    startTime: start.time,
+    endTime: end.time,
     host: session.host?._id || '',
     attendanceFormUrl: session.attendanceFormUrl || '',
     feedbackFormUrl: session.feedbackFormUrl || '',
@@ -106,6 +102,7 @@ function ManageReviewSessions() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState('');
+  const now = useNow();
   const formRef = useRef(null);
 
   const loadSessions = () =>
@@ -192,9 +189,9 @@ function ManageReviewSessions() {
       const payload = {
         course: form.course,
         title: form.title,
-        startTime: new Date(`${form.date}T${form.startTime}`).toISOString(),
-        endTime: new Date(`${form.date}T${form.endTime}`).toISOString(),
-        status: form.status,
+        // Times are entered in Pacific time, whatever the officer's computer is set to.
+        startTime: pacificToDate(form.date, form.startTime).toISOString(),
+        endTime: pacificToDate(form.date, form.endTime).toISOString(),
         host: form.host || null,
         attendanceFormUrl: form.attendanceFormUrl,
         feedbackFormUrl: form.feedbackFormUrl,
@@ -218,17 +215,6 @@ function ManageReviewSessions() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleStatusChange = (session, status) => {
-    if (!status || status === session.status) return;
-    axios
-      .put(`/api/review-session/set-status/${session._id}`, { status })
-      .then((res) => {
-        setSessions((list) => list.map((s) => (s._id === session._id ? res.data : s)));
-        if (editingId === session._id) setForm((f) => ({ ...f, status }));
-      })
-      .catch(() => setSnackbar('Could not update the status.'));
   };
 
   const handleDelete = (session) => {
@@ -297,20 +283,12 @@ function ManageReviewSessions() {
               <TextField fullWidth type='date' label='Date' InputLabelProps={{ shrink: true }} value={form.date} onChange={setField('date')} sx={darkFieldSx} />
             </Grid>
             <Grid item xs={6} sm={4}>
-              <TimeSelect label='Start time' value={form.startTime} onChange={setField('startTime')} />
+              <TimeSelect label='Start time (PT)' value={form.startTime} onChange={setField('startTime')} />
             </Grid>
             <Grid item xs={6} sm={4}>
-              <TimeSelect label='End time' value={form.endTime} onChange={setField('endTime')} />
+              <TimeSelect label='End time (PT)' value={form.endTime} onChange={setField('endTime')} />
             </Grid>
-            <Grid item xs={12} sm={4}>
-              <ClickAwaySelect
-                label='Status'
-                value={form.status}
-                onChange={(status) => setForm((f) => ({ ...f, status }))}
-                options={STATUS_OPTIONS}
-              />
-            </Grid>
-            <Grid item xs={12} sm={8}>
+            <Grid item xs={12}>
               <Autocomplete
                 options={hosts}
                 value={hosts.find((h) => h._id === form.host) || null}
@@ -348,7 +326,7 @@ function ManageReviewSessions() {
                 fullWidth
                 label='Sign-up form link'
                 placeholder='https://forms.gle/...'
-                helperText='Shown before and during the session'
+                helperText='Shown until the session starts'
                 FormHelperTextProps={{ sx: { color: 'custom2.main' } }}
                 value={form.attendanceFormUrl}
                 onChange={setField('attendanceFormUrl')}
@@ -360,7 +338,7 @@ function ManageReviewSessions() {
                 fullWidth
                 label='Feedback form link (optional)'
                 placeholder='https://forms.gle/...'
-                helperText='Shown once the session has happened. Leave blank to skip feedback.'
+                helperText='Shown once the session starts, and after it ends. Leave blank to skip feedback.'
                 FormHelperTextProps={{ sx: { color: 'custom2.main' } }}
                 value={form.feedbackFormUrl}
                 onChange={setField('feedbackFormUrl')}
@@ -414,7 +392,7 @@ function ManageReviewSessions() {
           All Review Sessions
         </Typography>
         <Typography variant='p' mb={2} sx={{ fontSize: '0.95rem' }}>
-          Click <b>Live</b> when a session starts and <b>Happened</b> once it ends.
+          Sessions turn <b>Live</b> automatically at their start time and move to past at their end time (Pacific time).
         </Typography>
         {sessions.length === 0 && <Typography variant='p'>No review sessions yet.</Typography>}
         {sessions.map((session) => (
@@ -439,7 +417,7 @@ function ManageReviewSessions() {
                 <Typography color='primary' sx={{ fontWeight: 'bold', fontSize: '1.15rem' }}>
                   {session.course} – {session.title}
                 </Typography>
-                <StatusChip status={session.status} />
+                <StatusChip status={getSessionStatus(session, now)} />
               </Box>
               <Typography sx={{ color: 'custom2.main', fontSize: '0.95rem' }}>
                 {formatSessionDate(session.startTime, session.endTime)}
@@ -447,29 +425,6 @@ function ManageReviewSessions() {
               </Typography>
             </Box>
 
-            <ToggleButtonGroup
-              exclusive
-              size='small'
-              value={session.status}
-              onChange={(e, status) => handleStatusChange(session, status)}
-            >
-              {STATUS_OPTIONS.map((o) => (
-                <ToggleButton
-                  key={o.value}
-                  value={o.value}
-                  sx={{
-                    color: 'custom2.main',
-                    borderColor: 'custom2.main',
-                    '&.Mui-selected, &.Mui-selected:hover': {
-                      color: 'black',
-                      bgcolor: o.value === 'live' ? '#ef5350' : 'secondary.main',
-                    },
-                  }}
-                >
-                  {o.label}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
 
             <Box>
               {editingId === session._id ? (
