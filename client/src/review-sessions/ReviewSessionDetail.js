@@ -14,6 +14,8 @@ import {
   DEFAULT_HEADSHOT,
   MATERIALS,
   formatSessionDate,
+  getSessionStatus,
+  useNow,
   hostName,
 } from './reviewSessionUtils';
 
@@ -21,6 +23,7 @@ function ReviewSessionDetail() {
   const { id } = useParams();
   const [session, setSession] = useState(null);
   const [error, setError] = useState(false);
+  const now = useNow();
 
   useEffect(() => {
     axios
@@ -60,10 +63,13 @@ function ReviewSessionDetail() {
     );
   }
 
-  const happened = session.status === 'past';
-  const formUrl = happened ? session.feedbackFormUrl : session.attendanceFormUrl;
-  // The feedback form is optional: with none, past sessions skip this box.
-  const showActionBox = !happened || Boolean(session.feedbackFormUrl);
+  // Before it starts: sign-up form. Once it starts (live) and after: feedback.
+  const status = getSessionStatus(session, now);
+  const showFeedback = status !== 'upcoming';
+  const formUrl = showFeedback ? session.feedbackFormUrl : session.attendanceFormUrl;
+  const showZoom = status !== 'past' && Boolean(session.zoomUrl);
+  // The feedback form is optional: with nothing to show, skip the box.
+  const showActionBox = status === 'upcoming' || Boolean(session.feedbackFormUrl) || showZoom;
   const availableMaterials = MATERIALS.filter((m) => session.materials?.[m.key]?.url);
 
   return (
@@ -74,7 +80,7 @@ function ReviewSessionDetail() {
         <Grid item xs={12} md={8}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
             <Typography variant='h1'>{session.course}</Typography>
-            <StatusChip status={session.status} size='medium' />
+            <StatusChip status={status} size='medium' />
           </Box>
           <Typography variant='h2' color='secondary' mt={1}>
             {session.title}
@@ -94,13 +100,13 @@ function ReviewSessionDetail() {
             }}
           >
             <Typography variant='h3' color='primary' sx={{ fontWeight: 'bold' }}>
-              {happened ? 'How did it go?' : 'Planning to come?'}
+              {status === 'past' ? 'How did it go?' : status === 'live' ? 'Happening now' : 'Planning to come?'}
             </Typography>
             <Typography variant='p' mt={1} mb={2.5}>
-              {happened
+              {status === 'past'
                 ? 'Let us know what you thought so we can make future review sessions even better.'
-                : session.status === 'live'
-                ? 'This session is happening now. Sign up so we know you came!'
+                : status === 'live'
+                ? 'This session is happening now. Let us know what you think!'
                 : 'Sign up so we know you are coming, and we will keep you posted.'}
             </Typography>
 
@@ -113,21 +119,21 @@ function ReviewSessionDetail() {
                   href={formUrl}
                   target='_blank'
                   rel='noopener noreferrer'
-                  startIcon={happened ? <RateReviewIcon /> : <HowToRegIcon />}
+                  startIcon={showFeedback ? <RateReviewIcon /> : <HowToRegIcon />}
                   endIcon={<OpenInNewIcon />}
                   // App.css forces all links gold with !important; href buttons are links.
                   sx={{ color: 'black !important', fontWeight: 'bold', fontSize: '1.05rem', px: 3, py: 1.25 }}
                 >
-                  {happened ? 'Give Feedback' : 'Sign Up for This Review Session'}
+                  {showFeedback ? 'Give Feedback' : 'Sign Up for This Review Session'}
                 </Button>
               ) : (
-                !happened && (
+                status === 'upcoming' && (
                   <Typography variant='p' sx={{ fontStyle: 'italic' }}>
                     The sign-up form will be posted closer to the session.
                   </Typography>
                 )
               )}
-              {!happened && session.zoomUrl && (
+              {showZoom && (
                 <Button
                   variant='contained'
                   size='large'
