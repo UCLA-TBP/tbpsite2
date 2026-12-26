@@ -18,12 +18,8 @@ const ReviewSessionSchema = new mongoose.Schema(
     title: { type: String, trim: true, required: true }, // e.g. "Midterm 1 Review"
     startTime: { type: Date, required: true },
     endTime: { type: Date, required: true },
-    status: {
-      type: String,
-      enum: ['upcoming', 'live', 'past'],
-      default: 'upcoming',
-      required: true,
-    },
+    // No stored status: upcoming / live / past is worked out from
+    // startTime and endTime when the page is shown.
     host: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     attendanceFormUrl: { type: String, trim: true },
     feedbackFormUrl: { type: String, trim: true },
